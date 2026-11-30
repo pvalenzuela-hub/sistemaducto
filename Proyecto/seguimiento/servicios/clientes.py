@@ -349,7 +349,7 @@ def marcar_correo_invalido(email, usuario, motivo=''):
         'tipo': 'otro',
         'motivo': (motivo or '').strip()[:500] or 'Marcado a mano como inválido',
         'origen': 'Correos por corregir (web)',
-        'fecha': ahora(),
+        'fecha': ahora().replace(tzinfo=dt_timezone.utc),  # la tabla guarda hora local tal cual (ver _sin_zona)
         'usuario': (usuario or '')[:50],
     })
     return correo
