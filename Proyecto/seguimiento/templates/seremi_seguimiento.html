@@ -1,4 +1,5 @@
 {% extends 'components/base.html' %}
+{% load custom_tags %}
 {% block title %}
     {{ titulo }}
 {% endblock %}
@@ -7,7 +8,7 @@
 <style>
     .tabla-seremi th { white-space: nowrap; font-size: .8rem; }
     .tabla-seremi td { font-size: .82rem; vertical-align: middle; }
-    .tabla-seremi tbody tr td { background-color: var(--fila-color) !important; color: var(--fila-texto); }
+    .tabla-seremi tbody tr td { background-color: var(--fila-color) !important; color: #000000 !important; }
     .tabla-seremi td.acciones { white-space: nowrap; background-color: #fff !important; }
     .tabla-seremi .col-nombre { min-width: 230px; }
     .estado-dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; border: 1px solid #999; vertical-align: middle; margin-right: .3rem; }
@@ -41,7 +42,7 @@
                 <label class="form-label mb-1" for="filtroEstado">Estado</label>
                 <select name="estado" id="filtroEstado" multiple class="select-check" data-texto="estados" data-defecto="{{ estados_defecto|join:',' }}">
                     {% for e in estados %}
-                        <option value="{{ e.codigo }}" data-color="{{ e.color }}" {% if e.codigo in estados_marcados %}selected{% endif %}>{{ e.nombre }}</option>
+                        <option value="{{ e.codigo }}" data-color="{{ e.color|fondo_suave }}" {% if e.codigo in estados_marcados %}selected{% endif %}>{{ e.nombre }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -93,7 +94,7 @@
                 </thead>
                 <tbody>
                     {% for f in filas %}
-                        <tr style="--fila-color: {{ f.color }}; --fila-texto: {% if f.texto_claro %}#fff{% else %}#1f2733{% endif %}">
+                        <tr style="--fila-color: {{ f.color|fondo_suave }};">
                             <td class="acciones">
                                 <div class="btn-group-vertical btn-group-sm w-100" role="group">
                                     <button type="button" class="btn btn-outline-primary btn-accion" data-tab="datos" data-id="{{ f.idproyecto }}">Datos SEREMI</button>
