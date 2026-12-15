@@ -20,6 +20,14 @@
     .comentario-item pre { white-space: pre-wrap; font-family: inherit; font-size: .85rem; margin: .2rem 0 0; }
     .tabla-seremi td.acciones { width: 1%; }
     .tabla-seremi td.acciones .btn { font-size: .7rem; padding: .1rem .45rem; text-align: left; }
+    /* Mandante: ancho fijo y acotado; los nombres largos bajan a más líneas sin cortarse */
+    .tabla-seremi .col-mandante { width: 170px; min-width: 170px; max-width: 170px; white-space: normal; overflow-wrap: break-word; word-break: normal; }
+    /* El tema quita el icono de .btn-close: se dibuja la X solo en este modal */
+    #modalSeremi .modal-header .btn-close {
+        background: transparent url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111827' stroke-width='2.4' stroke-linecap='round'%3e%3cpath d='M3 3l10 10M13 3L3 13'/%3e%3c/svg%3e") center / 1rem 1rem no-repeat;
+        opacity: 1; border-radius: .375rem;
+    }
+    #modalSeremi .modal-header .btn-close:hover { background-color: #e5e7eb; }
 </style>
 {% endblock %}
 
@@ -88,7 +96,7 @@
                         <th>N° Trámite</th>
                         <th>Estado del Proyecto</th>
                         <th>Seguimiento</th>
-                        <th>Mandante</th>
+                        <th class="col-mandante">Mandante</th>
                         <th>Ingreso SEREMI</th>
                     </tr>
                 </thead>
@@ -109,7 +117,7 @@
                             <td>{{ f.n_tramite }}</td>
                             <td>{{ f.estado }}</td>
                             <td>{{ f.ultimo_seg }}</td>
-                            <td>{{ f.mandante }}</td>
+                            <td class="col-mandante">{{ f.mandante }}</td>
                             <td>{{ f.ingreso_seremi }}</td>
                         </tr>
                     {% empty %}
