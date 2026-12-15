@@ -16,6 +16,7 @@
     #basic-datatable th { white-space: normal; }
     #basic-datatable td { white-space: normal; }
     .col-numproyecto { min-width: 95px; max-width: 110px; }
+    td.col-numproyecto { color: #000000 !important; }
     .col-formapago { min-width: 120px; max-width: 160px; }
     .col-nombreproyecto { min-width: 220px; max-width: 320px; }
     .col-mandante { min-width: 180px; max-width: 260px; }
@@ -177,7 +178,7 @@
                             <i class="fa fa-address-card-o"></i>
                         </button>
                     </td>
-                    <td class="text-muted fs-12 fw-semibold col-numproyecto">{{ c.idproyecto }}</td>
+                    <td class="fs-12 fw-semibold col-numproyecto">{{ c.idproyecto }}</td>
                     <td class="mb-0 fs-12 fw-semibold">{{ c.fecha_cot_texto }}</td>
                     <td class="mb-0 fs-12 fw-semibold col-nombreproyecto">{{ c.nombreproyecto }}</td>
                     <td class="mb-0 fs-12 fw-semibold col-formapago">{{ c.fpago_texto }}</td>
