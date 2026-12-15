@@ -1,5 +1,6 @@
 {% extends 'components/base.html' %}
 {% load humanize %}
+{% load custom_tags %}
 {% block title %}
     {{ titulo }}
 {% endblock %}
@@ -17,6 +18,8 @@
     #basic-datatable td { white-space: normal; }
     .col-numproyecto { min-width: 95px; max-width: 110px; }
     td.col-numproyecto { color: #000000 !important; }
+    td.col-porfacturar { color: #000000 !important; }
+    .estado-row .col-ultimo-seg .btn-link { color: #241c7a; text-decoration: underline; }
     .col-formapago { min-width: 120px; max-width: 160px; }
     .col-nombreproyecto { min-width: 220px; max-width: 320px; }
     .col-mandante { min-width: 180px; max-width: 260px; }
@@ -128,7 +131,7 @@
                 <label for="estado" class="form-label mb-1">Estado del proyecto</label>
                 <select name="estado" id="estado" multiple class="select-check" data-texto="estados" data-defecto="{{ estados_defecto|join:',' }}">
                     {% for estado in estados_proyecto %}
-                        <option value="{{ estado.id }}" data-color="{{ estado.color|default:'#ffffff' }}" {% if estado.id in estados_marcados %}selected{% endif %}>{{ estado.nombre }}</option>
+                        <option value="{{ estado.id }}" data-color="{{ estado.color|default:'#ffffff'|fondo_suave }}" {% if estado.id in estados_marcados %}selected{% endif %}>{{ estado.nombre }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -172,7 +175,7 @@
             </thead>
             <tbody>
                 {% spaceless %}{% for c in proyecto %}
-                <tr class="estado-row" style="background-color: {{ c.estado_color|default:'#ffffff' }} !important; color: {{ c.estado_forcolor|default:'#000000' }} !important;">
+                <tr class="estado-row" style="background-color: {{ c.estado_color|default:'#ffffff'|fondo_suave }} !important; color: #000000 !important;">
                     <td class="text-center">
                     <button type="button" class="btn btn-primary btn-sm btn-visor-proyecto" data-bs-toggle="modal" data-bs-target="#modalVisor" data-idproyecto="{{ c.idproyecto }}" data-fpe-iso="{{ c.fechaprimereenvio|date:'Y-m-d'|default:'' }}" data-ingseremi-iso="{{ c.fechaingresoseremi|date:'Y-m-d'|default:'' }}" data-aprobseremi-iso="{{ c.fechaaprobseremi|date:'Y-m-d'|default:'' }}" data-cotizacion="{{ c.cotizacion_texto|default:''|escape }}" data-fechacot="{{ c.fecha_cot_texto|default:''|escape }}" data-nombreproyecto="{{ c.nombreproyecto|default:''|escape }}" data-moneda="{{ c.moneda_texto|default:''|escape }}" data-valor="{{ c.valor_texto|default:''|escape }}" data-mandante="{{ c.mandante_texto|default:''|escape }}" data-mandante-notas="{{ c.mandante_comentario_texto|default:''|escape }}" data-contacto-mandante="{{ c.contacto_mandante_texto|default:''|escape }}" data-email-mandante="{{ c.email_mandante_texto|default:''|escape }}" data-telefono-mandante="{{ c.telefono_mandante_texto|default:''|escape }}" data-cliente="{{ c.cliente_texto|default:''|escape }}" data-rut="{{ c.rut_texto|default:''|escape }}" data-comentario-cliente="{{ c.comentario_cliente_texto|default:''|escape }}" data-contacto-fact="{{ c.cliente_factura_texto|default:''|escape }}" data-contacto-fact-nombre="{{ c.cliente_factura_texto|default:''|escape }}" data-cargo-fact="{{ c.cargo_factura_texto|default:''|escape }}" data-email-fact="{{ c.email_factura_texto|default:''|escape }}" data-telefono-fact="{{ c.telefono_factura_texto|default:''|escape }}" data-idcliente-fact="{{ c.idcliente_id|default:'' }}" data-idcontacto-fact="{{ c.idcontactofacturacion_id|default:'' }}" data-fpago="{{ c.fpago_texto|default:''|escape }}" data-numconf="{{ c.numconf_texto|default:''|escape }}" data-medioconf="{{ c.medioconf_texto|default:''|escape }}" data-fechaconf="{{ c.fechaconf_texto|default:''|escape }}" data-estadoproyecto-id="{{ c.estadoproyecto_id|default:'' }}" data-estadoproyecto-texto="{{ c.estado_texto|default:''|escape }}" data-ultimoseg="{{ c.ultimoseg_texto|default:''|escape }}" data-fechaprimerenvio="{{ c.fechaprimereenvio|date:'d/m/Y'|default:'' }}" data-ingreso-seremi="{{ c.fechaingresoseremi|date:'d/m/Y'|default:'' }}" data-region="{{ c.region_texto|default:''|escape }}" data-conhes="{{ c.conhes_texto|default:''|escape }}" data-coneepp="{{ c.coneepp_texto|default:''|escape }}" data-conotro="{{ c.conotro_texto|default:''|escape }}" data-valorraw="{{ c.valor_raw }}" data-xfacturar="{{ c.x_facturar_texto|default:''|escape }}" data-facturacion-completa="{{ c.facturacion_lista|yesno:'1,0' }}">
                             <i class="fa fa-address-card-o"></i>
@@ -188,7 +191,7 @@
                     </td>
                     <td class="fs-11 fw-semibold col-estado">{{ c.estado_texto }}</td>
                     <td class="mb-0 fs-12 fw-semibold col-cliente">{{ c.cliente_texto }}</td>
-                    <td align="right" class="text-muted fs-12 fw-semibold">{{ c.x_facturar_texto }}</td>
+                    <td align="right" class="fs-12 fw-semibold col-porfacturar">{{ c.x_facturar_texto }}</td>
                 </tr>
                 {% empty %}
                 <tr>
