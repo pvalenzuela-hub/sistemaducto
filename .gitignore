@@ -33,3 +33,6 @@ legacy_vbnet/
 
 # Hot fix notes
 Bugs_Hot_Fix/
+
+# Estado local del bot de Slack (herramientas/slack_mantencion.py)
+.slack/

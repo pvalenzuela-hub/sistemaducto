@@ -1,0 +1,16 @@
+# Servicio de usuario (systemd --user) en ubuntu-dev. Instalar:
+#   cp herramientas/sistemaducto-slack.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now sistemaducto-slack
+#   loginctl enable-linger "$USER"     # para que siga corriendo sin sesión iniciada
+# Registro: journalctl --user -u sistemaducto-slack -f
+[Unit]
+Description=Mantenciones de sistemaducto por Slack (#ductosistema): recibe instrucciones y las ejecuta con Claude Code
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /datos/proyectos/sistemaducto/herramientas/slack_mantencion.py
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=default.target
