@@ -217,7 +217,8 @@ class Puente:
             return
         if usuario not in self.autorizados:
             registrar(f"Mensaje ignorado de un usuario no autorizado ({usuario})")
-            return
+            return self.decir("No atiendo este mensaje: tu usuario no está autorizado para dar instrucciones de "
+                              "mantención en este canal.", hilo)
         palabra = texto.lower().strip(" .!¡")
         if palabra == "estado":
             return self.decir(self.informe(), hilo)
