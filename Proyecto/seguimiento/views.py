@@ -1049,17 +1049,40 @@ def guardar_datos_facturacion_proyecto(request):
         'numero_proyecto': (request.POST.get('filtro_numero_proyecto') or '').strip(),
     }
 
-    valor = request.POST.get('valor')
-    fechaconf = request.POST.get('fechaconf')
+    # Moneda contractual (la de la OC, que puede no ser la de la cotización): siempre Pesos ($) o UF, y confirmada
+    # explícitamente al grabar los datos de facturación por primera vez o al cambiarla.
+    moneda = (request.POST.get('moneda') or '').strip()
+    if moneda not in ('$', 'UF'):
+        messages.error(request, 'Debe seleccionar la moneda de la OC: Pesos (CLP) o UF.')
+        return redirect(_url_seguimiento_con_filtros(filtros))
+    if ((not srv_proyectos.facturacion_completa(proyecto) or moneda != (proyecto.moneda or ''))
+            and request.POST.get('moneda_confirmada') != '1'):
+        messages.error(request, 'Debe confirmar la moneda de la OC antes de guardar los datos de facturación.')
+        return redirect(_url_seguimiento_con_filtros(filtros))
+    try:
+        valor = srv_proyectos.valor_contractual(request.POST.get('valor'))
+    except ValueError:
+        messages.error(request, 'El valor contractual no es un número válido.')
+        return redirect(_url_seguimiento_con_filtros(filtros))
+    fechaconf_txt = (request.POST.get('fechaconf') or '').strip()
+    fechaconf = None
+    if fechaconf_txt:  # el campo es type="date" (AAAA-MM-DD); se acepta también DD/MM/AAAA
+        try:
+            fechaconf = date.fromisoformat(fechaconf_txt)
+        except ValueError:
+            fechaconf = _parse_date_ddmmyyyy(fechaconf_txt)
+        if fechaconf is None:
+            messages.error(request, 'La fecha de confirmación no es válida.')
+            return redirect(_url_seguimiento_con_filtros(filtros))
     avanza_estado = srv_proyectos.guardar_datos_facturacion(
         proyecto, request.user.username,
         idcliente=request.POST.get('idcliente') or None,
-        moneda=request.POST.get('moneda') or None,
-        valor=float(valor) if valor not in (None, '') else None,
+        moneda=moneda,
+        valor=valor,
         medioconf=request.POST.get('medioconf') or None,
         fpago=request.POST.get('fpago') or None,
         numconf=request.POST.get('numconf') or None,
-        fechaconf=datetime.strptime(fechaconf, '%d/%m/%Y').date() if fechaconf else None,
+        fechaconf=fechaconf,
         conhes=request.POST.get('conhes') or None,
         coneepp=request.POST.get('coneepp') or None,
         conotro=request.POST.get('conotro') or None,

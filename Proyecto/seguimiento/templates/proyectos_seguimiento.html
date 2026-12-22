@@ -378,6 +378,8 @@
                     <input type="hidden" name="idproyecto" id="factura_idproyecto">
                     <input type="hidden" name="idcliente" id="fact_idcliente_hidden">
                     <input type="hidden" name="moneda" id="fact_moneda_hidden">
+                    <input type="hidden" id="fact_datos_completos_hidden">
+                    <input type="hidden" id="fact_valorraw_hidden">
                     <input type="hidden" name="medioconf" id="fact_medioconf_hidden">
                     <input type="hidden" name="fpago" id="fact_fpago_hidden">
                     <input type="hidden" name="numconf" id="fact_numconf_hidden">
@@ -433,7 +435,7 @@
                             <label class="form-label">Fecha Factura</label>
                             <input type="date" name="fechaemision" id="fact_fechaemision" class="form-control">
                         </div>
-                        <div class="col-12 col-md-2">
+                        <div class="col-12 col-md-2 grp-uf">
                             <label class="form-label">Opción UF</label>
                             <div class="d-flex gap-3 mt-2">
                                 <div class="form-check form-check-inline mb-0 me-0">
@@ -446,11 +448,11 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-12 col-md-2">
+                        <div class="col-12 col-md-2 grp-uf">
                             <label class="form-label">Fecha UF</label>
                             <input type="date" name="fecha_uf" id="fact_fecha_uf" class="form-control" disabled>
                         </div>
-                        <div class="col-12 col-md-2">
+                        <div class="col-12 col-md-2 grp-uf">
                             <label class="form-label">UF Disponible</label>
                             <select id="fact_uf_selector" class="form-select" disabled>
                                 {% for uf in valores_uf %}
@@ -458,7 +460,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-12 col-md-2">
+                        <div class="col-12 col-md-2 grp-uf">
                             <label class="form-label">Valor UF</label>
                             <input type="text" name="valor_uf" id="fact_valor_uf" class="form-control" readonly>
                         </div>
@@ -542,6 +544,7 @@
                 <form method="post" action="{% url 'guardar_datos_facturacion_proyecto' %}" id="formDatosFacturacion">
                     {% csrf_token %}
                     <input type="hidden" name="idproyecto" id="datosfact_idproyecto">
+                    <input type="hidden" name="moneda_confirmada" id="datosfact_moneda_confirmada" value="">
                     <input type="hidden" name="filtro_estado" value="{{ filtro_estado }}">
                     <input type="hidden" name="filtro_mandante" value="{{ filtro_mandante }}">
                     <input type="hidden" name="filtro_numero_proyecto" value="{{ filtro_numero_proyecto }}">
@@ -562,16 +565,17 @@
                             </select>
                         </div>
                         <div class="col-12 col-md-3">
-                            <label class="form-label">Moneda</label>
-                            <select name="moneda" id="datosfact_moneda" class="form-select">
+                            <label class="form-label">Moneda de la OC <span class="text-danger">*</span></label>
+                            <select name="moneda" id="datosfact_moneda" class="form-select" required>
                                 <option value="">Seleccione</option>
                                 {% for moneda in monedas %}
-                                    <option value="{{ moneda.nombre }}">{{ moneda.nombre }}</option>
+                                    <option value="{{ moneda.nombre }}">{% if moneda.nombre == '$' %}Pesos (CLP){% else %}{{ moneda.nombre }}{% endif %}</option>
                                 {% endfor %}
                             </select>
+                            <div class="form-text" id="datosfact_moneda_ayuda"></div>
                         </div>
                         <div class="col-12 col-md-3">
-                            <label class="form-label">Valor</label>
+                            <label class="form-label">Valor <span id="datosfact_valor_unidad"></span></label>
                             <input type="text" name="valor" id="datosfact_valor" class="form-control">
                         </div>
                         <div class="col-12 col-md-3">
@@ -605,7 +609,7 @@
                             <select name="conhes" id="datosfact_conhes" class="form-select">
                                 <option value="">Seleccione</option>
                                 {% for opcion in booleanos_si_no %}
-                                    <option value="{{ opcion }}">{{ opcion }}</option>
+                                    <option value="{{ opcion|first }}">{{ opcion }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -614,7 +618,7 @@
                             <select name="coneepp" id="datosfact_coneepp" class="form-select">
                                 <option value="">Seleccione</option>
                                 {% for opcion in booleanos_si_no %}
-                                    <option value="{{ opcion }}">{{ opcion }}</option>
+                                    <option value="{{ opcion|first }}">{{ opcion }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -623,7 +627,7 @@
                             <select name="conotro" id="datosfact_conotro" class="form-select">
                                 <option value="">Seleccione</option>
                                 {% for opcion in booleanos_si_no %}
-                                    <option value="{{ opcion }}">{{ opcion }}</option>
+                                    <option value="{{ opcion|first }}">{{ opcion }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -792,6 +796,10 @@ $(document).ready(function() {
         $('#proj_notas_cliente').val(btn.attr('data-comentario-cliente') || btn.data('comentario-cliente') || '');
         $('#fact_idcliente_hidden').val(btn.data('idcliente-fact') || '');
         $('#fact_moneda_hidden').val(btn.data('moneda') || '');
+        // Proyecto en pesos: la factura no usa UF (como el escritorio, que oculta el valor UF)
+        $('.grp-uf').toggleClass('d-none', String(btn.data('moneda') || '').trim() !== 'UF');
+        $('#fact_datos_completos_hidden').val(String(btn.data('facturacion-completa') ?? '0'));
+        $('#fact_valorraw_hidden').val(String(btn.attr('data-valorraw') || ''));
         $('#fact_medioconf_hidden').val(btn.data('medioconf') || '');
         $('#fact_fpago_hidden').val(btn.data('fpago') || '');
         $('#fact_numconf_hidden').val(btn.data('numconf') || '');
@@ -954,6 +962,46 @@ $(document).ready(function() {
         return contactosFacturacion;
     }
 
+    function valorContractual(texto) {
+        // Igual que el servidor: "1.428.711", "1428711", "35,5" o "35.5".
+        const txt = String(texto || '').replace(/[\s$]/g, '').replace(/UF/i, '');
+        if (!txt) return NaN;
+        if (txt.includes(',')) return Number(txt.replace(/\./g, '').replace(',', '.'));
+        if (/^\d{1,3}(\.\d{3})+$/.test(txt)) return Number(txt.replace(/\./g, ''));
+        return Number(txt);
+    }
+
+    function mostrarUnidadValor() {
+        const m = $('#datosfact_moneda').val();
+        $('#datosfact_valor_unidad').text(m === '$' ? '($ pesos)' : (m === 'UF' ? '(UF)' : ''));
+    }
+    $('#datosfact_moneda').on('change', mostrarUnidadValor);
+
+    $('#formDatosFacturacion').on('submit', function(e) {
+        const $m = $('#datosfact_moneda');
+        const moneda = $m.val();
+        if (moneda !== '$' && moneda !== 'UF') {
+            e.preventDefault();
+            alert('Debe seleccionar la moneda de la OC: Pesos (CLP) o UF.');
+            return;
+        }
+        if ($m.data('datos-completos') && moneda === $m.data('guardada')) return;
+        const valor = valorContractual($('#datosfact_valor').val());
+        if (!(valor > 0)) {
+            e.preventDefault();
+            alert('Ingrese el valor contractual de la OC.');
+            return;
+        }
+        const texto = moneda === '$'
+            ? `Moneda de la OC: PESOS (CLP).\nValor contractual: $ ${formatearNumeroEntero(valor)}.\n\nTodas las facturas del proyecto se calcularán sobre este valor en pesos, sin UF.`
+            : `Moneda de la OC: UF.\nValor contractual: UF ${String(valor).replace('.', ',')}.\n\nCada factura se convertirá a pesos con el valor UF de su fecha.`;
+        if (!confirm(texto + '\n\n¿Confirma la moneda?')) {
+            e.preventDefault();
+            return;
+        }
+        $('#datosfact_moneda_confirmada').val('1');
+    });
+
     $('#btnDatosFacturacion').on('click', async function() {
         const fechaConf = ($('#fact_fechaconf_hidden').val() || '').trim();
         const fechaConfISO = fechaConf.includes('/') ? (function(valor) {
@@ -965,8 +1013,18 @@ $(document).ready(function() {
         modal.show();
         await cargarContactosFacturacion();
         $('#datosfact_idcliente').val($('#fact_idcliente_hidden').val() || '').trigger('change');
-        $('#datosfact_moneda').val($('#fact_moneda_hidden').val() || '');
-        $('#datosfact_valor').val($('#proj_valor').val() || '');
+        // Moneda contractual: la de la OC, no la de la cotización. Hasta que los datos de facturación se graban por
+        // primera vez hay que elegirla y confirmarla; después se muestra la ya confirmada.
+        const monedaGuardada = ($('#fact_moneda_hidden').val() || '').trim();
+        const datosCompletos = $('#fact_datos_completos_hidden').val() === '1';
+        $('#datosfact_moneda').val(datosCompletos ? monedaGuardada : '').data('guardada', monedaGuardada)
+            .data('datos-completos', datosCompletos);
+        $('#datosfact_moneda_confirmada').val('');
+        $('#datosfact_moneda_ayuda').text(datosCompletos ? '' : 'Elija la moneda en que viene la OC'
+            + (monedaGuardada ? ` (la cotización está en ${monedaGuardada === '$' ? 'pesos' : monedaGuardada}).` : '.'));
+        const valorRaw = parseNumeroCL($('#fact_valorraw_hidden').val() || '');
+        $('#datosfact_valor').val(valorRaw ? String(valorRaw).replace('.', ',') : '');
+        mostrarUnidadValor();
         $('#datosfact_medioconf').val($('#fact_medioconf_hidden').val() || '');
         $('#datosfact_fpago').val($('#fact_fpago_hidden').val() || '');
         $('#datosfact_numconf').val($('#fact_numconf_hidden').val() || '');

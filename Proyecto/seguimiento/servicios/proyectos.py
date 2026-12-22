@@ -14,6 +14,8 @@ actualiza ambos.
 
 SEREMI (datos del trámite y su bitácora) está en servicios.seremi.
 """
+import math
+import re
 from collections import defaultdict
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -441,6 +443,22 @@ def cambiar_estado_api(proyecto, nuevo_estado, comentario, usuario):
 # ---------------------------------------------------------------------------------------------------------------
 # Datos de facturación
 # ---------------------------------------------------------------------------------------------------------------
+
+def valor_contractual(texto):
+    """Valor del proyecto escrito en el formulario: "1.428.711", "1428711", "35,5" o "35.5". None si está vacío;
+    ValueError si no es un número."""
+    txt = re.sub(r'[\s$]', '', str(texto or '')).upper().replace('UF', '')
+    if not txt:
+        return None
+    if ',' in txt:
+        txt = txt.replace('.', '').replace(',', '.')
+    elif re.fullmatch(r'\d{1,3}(\.\d{3})+', txt):
+        txt = txt.replace('.', '')
+    valor = float(txt)
+    if not math.isfinite(valor):
+        raise ValueError(texto)
+    return valor
+
 
 def guardar_datos_facturacion(proyecto, usuario, *, idcliente, moneda, valor, medioconf, fpago, numconf, fechaconf,
                               conhes, coneepp, conotro, idcontacto, email_contacto, comentario=''):
