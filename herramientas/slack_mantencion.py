@@ -35,6 +35,12 @@ de cualquier otro usuario, bot o integración se ignoran. Con CLAUDE_PERMISOS=by
 sin pedir confirmación, que es lo necesario para desplegar sin nadie frente a la terminal; con acceptEdits solo
 edita archivos y los comandos que requieran permiso fallan.
 
+Sesión abierta: si una sesión interactiva de Claude Code está escuchando (--escuchar), las instrucciones se le
+entregan a ella por .slack/buzon/ en vez de abrir una conversación sin terminal, y su respuesta se publica en el
+hilo igual que siempre. Si nadie escucha, el script las atiende solo.
+    slack_mantencion.py --escuchar             # espera la próxima instrucción (o cancelación), la imprime y termina
+    slack_mantencion.py --responder TS < texto # entrega la respuesta final de la instrucción TS
+
 Uso manual:
     slack_mantencion.py --verificar     # revisa la configuración, el token y el acceso al canal, y termina
     slack_mantencion.py --una-vez       # un ciclo: atiende lo que haya pendiente y termina
@@ -58,6 +64,9 @@ PROYECTO = Path(__file__).resolve().parent.parent
 CARPETA = PROYECTO / ".slack"
 ESTADO = CARPETA / "estado.json"
 CONFIG = Path(os.environ.get("SLACK_MANTENCION_CONFIG", Path.home() / ".config/sistemaducto/slack.env"))
+BUZON = CARPETA / "buzon"
+LATIDO = BUZON / "escuchando"   # su fecha de modificación indica que hay una sesión escuchando
+SEGUNDOS_LATIDO = 90   # sin latido por más de esto, la sesión se da por cerrada
 DIAS_HILO = 7          # los hilos se siguen revisando por respuestas durante estos días
 LARGO_MENSAJE = 3500   # Slack corta los mensajes muy largos: se parten en trozos
 MODOS = ("acceptEdits", "auto", "bypassPermissions", "dontAsk", "plan")
@@ -142,6 +151,58 @@ def trozos(texto, largo=LARGO_MENSAJE):
         partes.append(texto[:corte].rstrip())
         texto = texto[corte:].lstrip("\n")
     return partes + [texto]
+
+
+# -------------------------------------------------------------------- Sesión abierta (buzón)
+def hay_sesion():
+    try:
+        return time.time() - LATIDO.stat().st_mtime < SEGUNDOS_LATIDO
+    except FileNotFoundError:
+        return False
+
+
+def escribir(ruta, texto):
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    temporal.write_text(texto, encoding="utf-8")
+    temporal.replace(ruta)
+
+
+def proceso_claude():
+    """Pid del Claude Code que lanzó este comando, para dejar de escuchar si se cierra."""
+    pid = os.getppid()
+    while pid > 1:
+        if b"claude" in Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[0]:
+            return pid
+        pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+    return None
+
+
+def escuchar():
+    """Espera la próxima instrucción o cancelación, la imprime en una línea JSON y termina."""
+    BUZON.mkdir(parents=True, exist_ok=True)
+    claude = proceso_claude()
+    while claude is None or Path(f"/proc/{claude}").exists():
+        LATIDO.touch()
+        for ruta in sorted(BUZON.glob("*.cancelada")):
+            ruta.unlink()
+            return print(json.dumps({"cancelada": ruta.stem}), flush=True)
+        for ruta in sorted(BUZON.glob("*.pendiente")):
+            tomada = ruta.with_suffix(".tomada")
+            try:
+                ruta.rename(tomada)
+            except FileNotFoundError:
+                continue  # el servicio la retiró justo antes
+            return print(tomada.read_text(encoding="utf-8"), flush=True)
+        time.sleep(2)
+
+
+def responder(ts):
+    if not (BUZON / f"{ts}.tomada").exists():
+        raise RuntimeError(f"La instrucción {ts} ya no está esperando respuesta (cancelada, vencida o respondida)")
+    texto = sys.stdin.read().strip()
+    if not texto:
+        raise RuntimeError("La respuesta está vacía")
+    escribir(BUZON / f"{ts}.respuesta", texto)
 
 
 class Puente:
@@ -252,6 +313,9 @@ class Puente:
                 return "No hay ninguna mantención en curso."
             self.actual["cancelada"] = True
             proceso = self.actual["proceso"]
+            tomada = BUZON / f"{self.actual['ts']}.tomada"
+        if tomada.exists():
+            escribir(tomada.with_suffix(".cancelada"), "")
         if proceso and proceso.poll() is None:
             os.killpg(proceso.pid, signal.SIGTERM)
         return "Cancelando la mantención en curso. Lo que ya se haya cambiado o desplegado queda como está."
@@ -271,14 +335,58 @@ class Puente:
                     self.actual = None
                 self.cola.task_done()
 
+    def atender_en_sesion(self, tarea, sesion_previa):
+        """Entrega la instrucción a la sesión que escucha y publica su respuesta. False si nadie la tomó."""
+        hilo, ts = tarea["hilo"], tarea["ts"]
+        pendiente, tomada, respuesta = (BUZON / f"{ts}.{e}" for e in ("pendiente", "tomada", "respuesta"))
+        escribir(pendiente, json.dumps({"ts": ts, "hilo": hilo, "usuario": tarea["usuario"], "texto": tarea["texto"],
+                                        "sesion_previa": sesion_previa}, ensure_ascii=False))
+        registrar(f"Instrucción entregada a la sesión abierta (hilo {hilo})")
+        minutos = int(self.config.get("CLAUDE_MINUTOS", "90"))
+        limite = time.time() + minutos * 60
+        texto = ""
+        while True:
+            with self.candado:
+                cancelada = self.actual["cancelada"]
+            if cancelada:
+                aviso, marca = ":octagonal_sign: *Mantención cancelada.*", "octagonal_sign"
+                break
+            if respuesta.exists():
+                duracion = int((time.time() - self.actual["inicio"]) / 60)
+                texto = respuesta.read_text(encoding="utf-8")
+                aviso, marca = f":white_check_mark: *Listo* ({duracion} min)", "white_check_mark"
+                break
+            if not hay_sesion():
+                try:
+                    pendiente.rename(pendiente.with_suffix(".retirada"))
+                except FileNotFoundError:
+                    aviso, marca = (":warning: *La sesión que atendía esto se cerró.* Puede haber quedado a medias; "
+                                    "responde en este hilo para retomarlo."), "warning"
+                    break
+                pendiente.with_suffix(".retirada").unlink()
+                registrar(f"Nadie tomó la instrucción (hilo {hilo}); la atiende el script")
+                return False
+            if time.time() > limite:
+                aviso, marca = f":warning: *Se cumplió el tiempo máximo ({minutos} min).* Puede haber quedado a medias.", "warning"
+                break
+            time.sleep(1)
+        for ruta in (pendiente, tomada, respuesta):
+            ruta.unlink(missing_ok=True)
+        self.decir(f"{aviso}\n{texto}".strip(), hilo, al_canal=True)
+        self.reaccion(marca, ts)
+        registrar(f"Instrucción terminada en la sesión abierta (hilo {hilo}, {marca})")
+        return True
+
     def atender(self, tarea):
         hilo = tarea["hilo"]
         with self.candado:
             if tarea["texto"] in self.en_cola:
                 self.en_cola.remove(tarea["texto"])
             sesion = self.estado["hilos"].get(hilo, {}).get("sesion", "")
-            self.actual = {"hilo": hilo, "texto": tarea["texto"], "inicio": time.time(), "proceso": None,
+            self.actual = {"hilo": hilo, "ts": tarea["ts"], "texto": tarea["texto"], "inicio": time.time(), "proceso": None,
                            "cancelada": False}
+        if hay_sesion() and self.atender_en_sesion(tarea, sesion):
+            return
         orden = [ruta_claude(), "-p", "--output-format", "json",
                  "--permission-mode", self.config.get("CLAUDE_PERMISOS", "bypassPermissions")]
         if self.config.get("CLAUDE_MODELO"):
@@ -328,6 +436,10 @@ class Puente:
 
 
 def main():
+    if "--escuchar" in sys.argv:
+        return escuchar()
+    if "--responder" in sys.argv:
+        return responder(sys.argv[sys.argv.index("--responder") + 1])
     config = leer_config()
     validar_config(config)
     puente = Puente(config)
@@ -340,6 +452,8 @@ def main():
         print(f"Usuarios autorizados: {', '.join(sorted(puente.autorizados))}. Permisos de Claude: "
               f"{config.get('CLAUDE_PERMISOS', 'bypassPermissions')}. Claude Code: {ruta_claude()}")
         return
+    for ruta in BUZON.glob("[0-9]*"):
+        ruta.unlink()  # restos de una ejecución anterior
     threading.Thread(target=puente.trabajar, daemon=True).start()
     intervalo = int(config.get("SLACK_INTERVALO", "10"))
     registrar(f"Atendiendo el canal {puente.canal} como {yo.get('user')} (cada {intervalo} s)")
