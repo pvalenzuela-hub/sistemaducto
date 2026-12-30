@@ -28,6 +28,7 @@ from . import bitacora
 TIPO_ESTADO_FACTURA = 3  # tEstado.TipoEstado: 1=cotización, 2=proyecto, 3=factura
 ESTADO_PAGADA = 5  # GR_Factura_SEG (escritorio y web) exige fecha de pago solo para este estado
 ESTADOS_PAGADA_API = {5, 8}  # la API exige fecha de pago para Pagada y Pago Verificado
+FECHA_EMISION_MINIMA = date(2000, 1, 1)  # descarta fechas mal digitadas, como 11/01/1900
 ESTADOS_EDITABLES = (0, 1)  # GR_CreaFactura solo modifica facturas Provisoria o Para Emitir
 DETALLES_FACTURA = ['Anticipo', 'Entrega V00', 'Entrega V Final', 'Saldo', 'V Licitación', 'V Construcción']
 
@@ -630,6 +631,17 @@ def cambiar_estado_pago(factura, nuevo_estado, nueva_fecha_pago, usuario):
             estado=nuevo_estado, fechapago=nueva_fecha_pago, fechaact=timezone.now())
         bitacora.factura.agregar(factura.pk, f"[API] {'; '.join(cambios)}", usuario)
     return cambios
+
+
+def cambiar_fecha_emision(factura, nueva_fecha, usuario):
+    """Corrige solo la fecha de emisión (API) y deja la traza "[API] ..." en Factura_Seg. No toca estado, fecha de
+    pago ni montos. Devuelve True si hubo cambio. Debe llamarse dentro de transaction.atomic()."""
+    if nueva_fecha == factura.fechaemision:
+        return False
+    Factura.objects.filter(pk=factura.pk).update(fechaemision=nueva_fecha, fechaact=timezone.now())
+    bitacora.factura.agregar(
+        factura.pk, f"[API] fecha de emisión: {factura.fechaemision or '-'} -> {nueva_fecha}", usuario)
+    return True
 
 
 def marcar_actualizada(idfactura):

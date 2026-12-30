@@ -40,7 +40,17 @@ def revertir(cambio, motivo=''):
     describir(cambio)  # valida la acción
 
     with transaction.atomic():
-        if cambio.entidad == 'factura' and cambio.accion == 'editar':
+        if cambio.entidad == 'factura' and cambio.accion == 'editar' and 'fecha_emision' in despues:
+            f = Factura.objects.select_for_update().filter(pk=int(cambio.entidad_id)).first()
+            if f is None:
+                raise NoReversible('La factura ya no existe')
+            if f.fechaemision != date.fromisoformat(despues['fecha_emision']):
+                raise NoReversible(f"La factura cambió después (fecha_emision={f.fechaemision}); revise y corrija a mano")
+            fecha_antes = date.fromisoformat(antes['fecha_emision']) if antes['fecha_emision'] else None
+            Factura.objects.filter(pk=f.pk).update(fechaemision=fecha_antes, fechaact=timezone.now())
+            seg.factura.agregar(f.pk, f"[API] Revertido cambio #{cambio.pk}. {motivo}".strip(), USUARIO_REVERSION)
+
+        elif cambio.entidad == 'factura' and cambio.accion == 'editar':
             f = Factura.objects.select_for_update().filter(pk=int(cambio.entidad_id)).first()
             if f is None:
                 raise NoReversible('La factura ya no existe')

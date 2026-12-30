@@ -255,14 +255,17 @@ def factura_detail(request, idfactura):
 
 
 def _actualizar_factura(request, factura):
-    """PATCH: cambia estado / fecha_pago y opcionalmente agrega un comentario. Deja traza en Factura_Seg."""
+    """PATCH: cambia estado / fecha_pago, o corrige fecha_emision, y opcionalmente agrega un comentario.
+    Deja traza en Factura_Seg."""
     data = _read_body(request)
-    permitidos = {'estado', 'fecha_pago', 'comentario'}
+    permitidos = {'estado', 'fecha_pago', 'fecha_emision', 'comentario'}
     desconocidos = set(data) - permitidos
     if desconocidos:
         raise ParamError(f"Campos no permitidos: {', '.join(sorted(desconocidos))}. Use: {', '.join(sorted(permitidos))}")
     if not data:
-        raise ParamError("Indique al menos uno de: estado, fecha_pago, comentario")
+        raise ParamError("Indique al menos uno de: estado, fecha_pago, fecha_emision, comentario")
+    if 'fecha_emision' in data:
+        return _corregir_fecha_emision(request, factura, data)
 
     estados = _estados_factura()
     nuevo_estado = factura.estado
@@ -292,9 +295,35 @@ def _actualizar_factura(request, factura):
                                 antes={'estado': factura.estado, 'fecha_pago': factura.fechapago},
                                 despues={'estado': nuevo_estado, 'fecha_pago': nueva_fecha_pago})
         if comentario:
-            nuevo = srv_facturas.comentar(factura.pk, comentario, usuario)
-            ApiCambio.registrar(request, 'factura_comentario', f"{factura.pk}/{nuevo['idreg']}", 'comentar',
-                                despues={'comentario': comentario})
+            _registrar_comentario(request, factura.pk, comentario)
+
+
+def _corregir_fecha_emision(request, factura, data):
+    """La fecha de emisión se corrige sola, sin mezclarla con estado o pago, para no alterar esos campos."""
+    if 'estado' in data or 'fecha_pago' in data:
+        raise ParamError("'fecha_emision' se corrige en una solicitud aparte, sin 'estado' ni 'fecha_pago'")
+    nueva_fecha = _parse_date(data['fecha_emision'], 'fecha_emision')
+    if nueva_fecha < srv_facturas.FECHA_EMISION_MINIMA:
+        raise ParamError(f"'fecha_emision' no puede ser anterior a {srv_facturas.FECHA_EMISION_MINIMA}")
+    if nueva_fecha > timezone.localdate():
+        raise ParamError("'fecha_emision' no puede ser futura")
+    comentario = _clean_comentario(data['comentario']) if 'comentario' in data else None
+
+    usuario = request.api_key.usuario_seg
+    with transaction.atomic():
+        if srv_facturas.cambiar_fecha_emision(factura, nueva_fecha, usuario):
+            ApiCambio.registrar(request, 'factura', factura.pk, 'editar',
+                                antes={'fecha_emision': factura.fechaemision},
+                                despues={'fecha_emision': nueva_fecha})
+        if comentario:
+            _registrar_comentario(request, factura.pk, comentario)
+
+
+def _registrar_comentario(request, idfactura, comentario):
+    nuevo = srv_facturas.comentar(idfactura, comentario, request.api_key.usuario_seg)
+    ApiCambio.registrar(request, 'factura_comentario', f"{idfactura}/{nuevo['idreg']}", 'comentar',
+                        despues={'comentario': comentario})
+    return nuevo
 
 
 @csrf_exempt
@@ -310,9 +339,7 @@ def factura_comentarios(request, idfactura):
         except ParamError as e:
             return _error(str(e))
         with transaction.atomic():
-            nuevo = srv_facturas.comentar(idfactura, comentario, request.api_key.usuario_seg)
-            ApiCambio.registrar(request, 'factura_comentario', f"{idfactura}/{nuevo['idreg']}", 'comentar',
-                                despues={'comentario': comentario})
+            nuevo = _registrar_comentario(request, idfactura, comentario)
         return _json(nuevo, status=201)
 
     return _json(srv_facturas.listar_comentarios_api(idfactura))
