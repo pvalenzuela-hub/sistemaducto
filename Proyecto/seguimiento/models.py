@@ -873,6 +873,21 @@ class CorreoRebotado(models.Model):
         return f'{self.email} ({self.estado})'
 
 
+class ProyectoMarcaFacturacion(models.Model):
+    """Proyecto marcado para seguimiento de datos de facturación (ver sql/2026-12-31_ProyectoMarcaFacturacion.sql).
+    Hay fila = marcado. Es solo una marca para los robots externos, que la leen por la API."""
+    idproyecto = models.DecimalField(db_column='IdProyecto', primary_key=True, max_digits=10, decimal_places=0)
+    usuario = models.CharField(db_column='Usuario', max_length=150)
+    fecha = models.DateTimeField(db_column='Fecha')
+
+    class Meta:
+        managed = False
+        db_table = 'ProyectoMarcaFacturacion'
+
+    def __str__(self):
+        return f'{self.idproyecto} ({self.usuario})'
+
+
 class CorreoOmitido(models.Model):
     """Dirección a la que un aviso automático del cron no llegó (tabla dbo.CorreoOmitido, ver
     sql/2026-11-27_CorreoOmitido.sql). La escriben los workers del VPS (jobs/correos_omitidos.py).

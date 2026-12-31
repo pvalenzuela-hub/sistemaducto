@@ -58,6 +58,14 @@ def _filtros_comunes(params):
     return filtros
 
 
+def _parse_marca(value):
+    if value.lower() in ('1', 'true'):
+        return True
+    if value.lower() in ('0', 'false'):
+        return False
+    raise ParamError("'seguimiento_datos_facturacion' debe ser 1 o 0")
+
+
 def _es_seremi(valor):
     """Item de SEREMI según su glosa (el número de item es solo la posición en la cotización)."""
     return 'SEREMI' in (valor.glosa or '').upper()
@@ -101,7 +109,7 @@ def _proyectos_qs():
     return srv_proyectos.para_api()
 
 
-def _serialize_proyecto(p, comentario, porcentaje, regiones):
+def _serialize_proyecto(p, comentario, porcentaje, regiones, marcados):
     cot = p.idcotizacion
     monto = _num(p.valor)
     return {
@@ -120,6 +128,7 @@ def _serialize_proyecto(p, comentario, porcentaje, regiones):
         'porcentaje_facturado': porcentaje,
         'fecha_ultimo_seguimiento': p.fechaultseg,
         'ultimo_comentario': comentario,
+        'seguimiento_datos_facturacion': int(p.idproyecto) in marcados,
     }
 
 
@@ -130,7 +139,7 @@ def _serialize_proyecto_detalle(p):
     porcentaje = srv_proyectos.porcentajes_facturados([p.idproyecto]).get(int(p.idproyecto), 0.0)
     comentarios = srv_proyectos.listar_comentarios_api(p.idproyecto)
     data = _serialize_proyecto(p, comentarios[0]['comentario'] if comentarios else None, porcentaje,
-                               _regiones([cot.codregion]))
+                               _regiones([cot.codregion]), srv_proyectos.marcados_facturacion())
 
     entregas = srv_entregas.de_proyecto(p)
     estados_factura = _estados_factura()
@@ -194,17 +203,23 @@ def _serialize_proyecto_detalle(p):
 @require_http_methods(['GET'])
 @api_key_required()
 def proyectos_list(request):
-    """Filtros: estado (ids con comas), idcliente, rut (cliente o mandante), desde, hasta (fecha de creación), q."""
+    """Filtros: estado (ids con comas), idcliente, rut (cliente o mandante), desde, hasta (fecha de creación), q,
+    seguimiento_datos_facturacion (1 = marcados en el visor, 0 = sin marca)."""
     params = request.GET
     try:
-        proyectos, meta = _paginate(request, srv_proyectos.buscar_api(**_filtros_comunes(params)))
+        filtros = _filtros_comunes(params)
+        if 'seguimiento_datos_facturacion' in params:
+            filtros['marcado'] = _parse_marca(params['seguimiento_datos_facturacion'])
+        marcados = srv_proyectos.marcados_facturacion()  # antes de filtrar: elimina las marcas que ya no corresponden
+        proyectos, meta = _paginate(request, srv_proyectos.buscar_api(**filtros))
     except ParamError as e:
         return _error(str(e))
 
     comentarios = srv_proyectos.ultimos_comentarios(int(p.idproyecto) for p in proyectos)
     porcentajes = srv_proyectos.porcentajes_facturados(p.idproyecto for p in proyectos)
     regiones = _regiones(p.idcotizacion.codregion for p in proyectos)
-    results = [_serialize_proyecto(p, comentarios.get(int(p.idproyecto)), porcentajes.get(int(p.idproyecto), 0.0), regiones)
+    results = [_serialize_proyecto(p, comentarios.get(int(p.idproyecto)), porcentajes.get(int(p.idproyecto), 0.0), regiones,
+                                   marcados)
                for p in proyectos]
     return _json({**meta, 'results': results})
 

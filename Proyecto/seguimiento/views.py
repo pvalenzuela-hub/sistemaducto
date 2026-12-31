@@ -862,6 +862,7 @@ class VistaSeguimiento(LoginRequiredMixin,TemplateView):
         regiones = srv_proyectos.regiones()
         ultimas_fechas_seg = srv_proyectos.ultimas_fechas_seguimiento([pro.idproyecto for pro in proyectos])
         saldos_por_facturar = srv_proyectos.saldos_por_facturar(pro.idproyecto for pro in proyectos)
+        marcados_facturacion = srv_proyectos.marcados_facturacion()
 
         for pro in proyectos:
             cot = pro.idcotizacion
@@ -911,6 +912,8 @@ class VistaSeguimiento(LoginRequiredMixin,TemplateView):
             pro.coneepp_texto = pro.coneepp or ''
             pro.conotro_texto = pro.conotro or ''
             pro.facturacion_lista = _facturacion_completa_proyecto(pro)
+            pro.con_datos_facturacion = srv_proyectos.tiene_datos_facturacion(pro)
+            pro.marca_facturacion = int(pro.idproyecto) in marcados_facturacion
 
         contexto["proyecto"] = proyectos
         contexto["estados_proyecto"] = estados_proyecto
@@ -1035,6 +1038,23 @@ def proyecto_comentario_eliminar(request, idproyecto, idreg):
     get_object_or_404(srv_proyectos.todos(), pk=idproyecto)
     srv_proyectos.eliminar_comentario(idproyecto, idreg)
     return JsonResponse({'ok': True, 'comentarios': srv_proyectos.comentarios(idproyecto)})
+
+
+@login_required
+@require_POST
+def proyecto_marca_facturacion(request, idproyecto):
+    """Activa (activar=1) o desactiva (activar=0) la marca de seguimiento de datos de facturación del proyecto."""
+    if not puede_facturar(request.user):
+        return JsonResponse({'ok': False, 'message': 'No tiene permiso para cambiar esta marca.'}, status=403)
+    activar = request.POST.get('activar')
+    if activar not in ('0', '1'):
+        return JsonResponse({'ok': False, 'message': 'Solicitud inválida.'}, status=400)
+    get_object_or_404(srv_proyectos.todos(), pk=idproyecto)
+    try:
+        srv_proyectos.marcar_facturacion(idproyecto, activar == '1', request.user.username)
+    except srv_proyectos.ErrorValidacion as e:
+        return JsonResponse({'ok': False, 'message': str(e)}, status=409)
+    return JsonResponse({'ok': True, 'activa': activar == '1'})
 
 
 @login_required

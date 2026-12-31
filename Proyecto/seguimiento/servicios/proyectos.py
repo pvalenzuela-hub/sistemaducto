@@ -21,10 +21,12 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from django.db import connection, transaction
-from django.db.models import Max, Q
+from django.db.models import Exists, Max, OuterRef, Q
 from django.utils import timezone
 
-from ..models import Cliente, Clientecontacto, Factura, Proyecto, ProyectoSeg, Tregion, estadoproyecto
+from ..models import (
+    Cliente, Clientecontacto, Factura, Proyecto, ProyectoMarcaFacturacion, ProyectoSeg, Tregion, estadoproyecto,
+)
 from . import bitacora
 
 # Estados marcados por defecto en el filtro de Seguimiento de Proyectos (estadoproyecto_id): Nuevo, Con Datos de
@@ -165,10 +167,14 @@ def para_api():
     return Proyecto.objects.select_related('idcliente', 'estadoproyecto', 'idcotizacion__idcliente')
 
 
-def buscar_api(*, estados_filtro=None, idcliente=None, rut=None, desde=None, hasta=None, q=''):
+def buscar_api(*, estados_filtro=None, idcliente=None, rut=None, desde=None, hasta=None, q='', marcado=None):
     """Listado de la API. idcliente y rut buscan como cliente o como mandante; q busca nombre, N° de proyecto o
-    N° de cotización. Del más nuevo al más antiguo."""
+    N° de cotización; marcado (True/False) filtra por la marca de seguimiento de datos de facturación. Del más nuevo
+    al más antiguo."""
     qs = para_api()
+    if marcado is not None:
+        con_marca = Exists(ProyectoMarcaFacturacion.objects.filter(idproyecto=OuterRef('pk')))
+        qs = qs.filter(con_marca if marcado else ~con_marca)
     if estados_filtro:
         qs = qs.filter(estadoproyecto_id__in=estados_filtro)
     if idcliente:
@@ -206,6 +212,47 @@ def facturacion_completa(proyecto):
         proyecto.coneepp is not None,
         proyecto.conotro is not None,
     ])
+
+
+# Marca "seguimiento de datos de facturación" (ProyectoMarcaFacturacion): la pone un usuario en el visor y la leen los
+# robots externos por la API. Aquí no hay seguimiento ni envíos. Un proyecto con datos de facturación nunca la conserva.
+
+MEDIO_CONF_VACIO = '........'  # opción en blanco de MEDIOS_CONF
+
+
+def tiene_datos_facturacion(proyecto):
+    """Hay datos de facturación ingresados, aunque estén incompletos: número, medio o fecha de confirmación.
+    (El cliente no cuenta: se copia de la cotización al crear el proyecto.) Misma regla que limpiar_marcas_facturacion."""
+    return bool((proyecto.numconf or '').strip() or proyecto.fechaconf
+                or (proyecto.medioconf or '').strip() not in ('', MEDIO_CONF_VACIO))
+
+
+def limpiar_marcas_facturacion():
+    """Elimina las marcas de proyectos que ya tienen datos de facturación. Se llama antes de leer las marcas porque
+    el escritorio graba esos datos con sus propios procedimientos, sin pasar por guardar_datos_facturacion."""
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE m FROM dbo.ProyectoMarcaFacturacion m JOIN dbo.Proyecto p ON p.IdProyecto = m.IdProyecto "
+                       "WHERE ISNULL(p.NumCONF, '') <> '' OR ISNULL(p.MedioCONF, '') NOT IN ('', %s) "
+                       "OR p.FechaCONF IS NOT NULL", [MEDIO_CONF_VACIO])
+
+
+def marcados_facturacion():
+    """{idproyecto (int)} de los proyectos marcados."""
+    limpiar_marcas_facturacion()
+    return {int(pid) for pid in ProyectoMarcaFacturacion.objects.values_list('idproyecto', flat=True)}
+
+
+def marcar_facturacion(idproyecto, activar, usuario):
+    """Activa o desactiva la marca. ErrorValidacion si se activa en un proyecto que ya tiene datos de facturación."""
+    with transaction.atomic():
+        proyecto = Proyecto.objects.select_for_update().get(pk=idproyecto)
+        if not activar:
+            ProyectoMarcaFacturacion.objects.filter(pk=proyecto.pk).delete()
+            return
+        if tiene_datos_facturacion(proyecto):
+            raise ErrorValidacion('El proyecto ya tiene datos de facturación.')
+        ProyectoMarcaFacturacion.objects.get_or_create(
+            pk=proyecto.pk, defaults={'usuario': usuario or '', 'fecha': ahora()})
 
 
 def consulta_web(tipo):
@@ -495,6 +542,8 @@ def guardar_datos_facturacion(proyecto, usuario, *, idcliente, moneda, valor, me
         proyecto.estado = ESTADO_CON_DATOS_FACTURACION - 1
     with transaction.atomic():
         proyecto.save()
+        if tiene_datos_facturacion(proyecto):
+            ProyectoMarcaFacturacion.objects.filter(pk=proyecto.pk).delete()
         if proyecto.idcliente_id:
             Factura.objects.filter(idproyecto=proyecto, idcliente__isnull=True).update(idcliente_id=proyecto.idcliente_id)
         if comentario:
