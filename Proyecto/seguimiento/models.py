@@ -888,6 +888,20 @@ class ProyectoMarcaFacturacion(models.Model):
         return f'{self.idproyecto} ({self.usuario})'
 
 
+class ProyectoMarcaFacturacionHist(models.Model):
+    """Proyecto que alguna vez tuvo la marca, con su primera activación (sql/2026-12-31_ProyectoMarcaFacturacionHist.sql)."""
+    idproyecto = models.DecimalField(db_column='IdProyecto', primary_key=True, max_digits=10, decimal_places=0)
+    usuario = models.CharField(db_column='Usuario', max_length=150)
+    fecha = models.DateTimeField(db_column='Fecha')
+
+    class Meta:
+        managed = False
+        db_table = 'ProyectoMarcaFacturacionHist'
+
+    def __str__(self):
+        return f'{self.idproyecto} ({self.usuario})'
+
+
 class CorreoOmitido(models.Model):
     """Dirección a la que un aviso automático del cron no llegó (tabla dbo.CorreoOmitido, ver
     sql/2026-11-27_CorreoOmitido.sql). La escriben los workers del VPS (jobs/correos_omitidos.py).

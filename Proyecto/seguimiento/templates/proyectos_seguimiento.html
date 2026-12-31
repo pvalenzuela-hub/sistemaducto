@@ -28,7 +28,9 @@
     .col-ultimo-seg { min-width: 110px; max-width: 130px; }
     .estado-row { border-left: 6px solid transparent; }
     .btn-marca-fact, .btn-marca-fact:hover, .btn-marca-fact:focus, .btn-marca-fact:active { background-color: #E56D74 !important; border-color: #E56D74 !important; color: #ffffff !important; }
-    .btn-marca-fact { font-size: .8rem; padding: .35rem .7rem; }
+    #btnMarcaFacturacion { font-size: .8rem; padding: .35rem .7rem; }
+    #modalMarcaFacturacion { z-index: 1065; }
+    .modal-backdrop.fondo-marca-fact { z-index: 1060; }
     .btn-marca-fact:hover { filter: brightness(.94); }
     .btn-marca-fact.activa, .btn-marca-fact.activa:hover, .btn-marca-fact.activa:focus, .btn-marca-fact.activa:active { background-color: #ffffff !important; color: #b8323b !important; }
     .estado-chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid #c9ced6; border-radius: 6px;
@@ -181,7 +183,7 @@
                 {% spaceless %}{% for c in proyecto %}
                 <tr class="estado-row" style="background-color: {{ c.estado_color|default:'#ffffff'|fondo_suave }} !important; color: #000000 !important;">
                     <td class="text-center">
-                    <button type="button" class="btn btn-primary btn-sm btn-visor-proyecto" data-bs-toggle="modal" data-bs-target="#modalVisor" data-idproyecto="{{ c.idproyecto }}" data-fpe-iso="{{ c.fechaprimereenvio|date:'Y-m-d'|default:'' }}" data-ingseremi-iso="{{ c.fechaingresoseremi|date:'Y-m-d'|default:'' }}" data-aprobseremi-iso="{{ c.fechaaprobseremi|date:'Y-m-d'|default:'' }}" data-cotizacion="{{ c.cotizacion_texto|default:''|escape }}" data-fechacot="{{ c.fecha_cot_texto|default:''|escape }}" data-nombreproyecto="{{ c.nombreproyecto|default:''|escape }}" data-moneda="{{ c.moneda_texto|default:''|escape }}" data-valor="{{ c.valor_texto|default:''|escape }}" data-mandante="{{ c.mandante_texto|default:''|escape }}" data-mandante-notas="{{ c.mandante_comentario_texto|default:''|escape }}" data-contacto-mandante="{{ c.contacto_mandante_texto|default:''|escape }}" data-email-mandante="{{ c.email_mandante_texto|default:''|escape }}" data-telefono-mandante="{{ c.telefono_mandante_texto|default:''|escape }}" data-cliente="{{ c.cliente_texto|default:''|escape }}" data-rut="{{ c.rut_texto|default:''|escape }}" data-comentario-cliente="{{ c.comentario_cliente_texto|default:''|escape }}" data-contacto-fact="{{ c.cliente_factura_texto|default:''|escape }}" data-contacto-fact-nombre="{{ c.cliente_factura_texto|default:''|escape }}" data-cargo-fact="{{ c.cargo_factura_texto|default:''|escape }}" data-email-fact="{{ c.email_factura_texto|default:''|escape }}" data-telefono-fact="{{ c.telefono_factura_texto|default:''|escape }}" data-idcliente-fact="{{ c.idcliente_id|default:'' }}" data-idcontacto-fact="{{ c.idcontactofacturacion_id|default:'' }}" data-fpago="{{ c.fpago_texto|default:''|escape }}" data-numconf="{{ c.numconf_texto|default:''|escape }}" data-medioconf="{{ c.medioconf_texto|default:''|escape }}" data-fechaconf="{{ c.fechaconf_texto|default:''|escape }}" data-estadoproyecto-id="{{ c.estadoproyecto_id|default:'' }}" data-estadoproyecto-texto="{{ c.estado_texto|default:''|escape }}" data-ultimoseg="{{ c.ultimoseg_texto|default:''|escape }}" data-fechaprimerenvio="{{ c.fechaprimereenvio|date:'d/m/Y'|default:'' }}" data-ingreso-seremi="{{ c.fechaingresoseremi|date:'d/m/Y'|default:'' }}" data-region="{{ c.region_texto|default:''|escape }}" data-conhes="{{ c.conhes_texto|default:''|escape }}" data-coneepp="{{ c.coneepp_texto|default:''|escape }}" data-conotro="{{ c.conotro_texto|default:''|escape }}" data-valorraw="{{ c.valor_raw }}" data-xfacturar="{{ c.x_facturar_texto|default:''|escape }}" data-facturacion-completa="{{ c.facturacion_lista|yesno:'1,0' }}"{% if puede_facturar and not c.con_datos_facturacion %} data-marca-fact="{{ c.marca_facturacion|yesno:'1,0' }}"{% endif %}>
+                    <button type="button" class="btn btn-primary btn-sm btn-visor-proyecto" data-bs-toggle="modal" data-bs-target="#modalVisor" data-idproyecto="{{ c.idproyecto }}" data-fpe-iso="{{ c.fechaprimereenvio|date:'Y-m-d'|default:'' }}" data-ingseremi-iso="{{ c.fechaingresoseremi|date:'Y-m-d'|default:'' }}" data-aprobseremi-iso="{{ c.fechaaprobseremi|date:'Y-m-d'|default:'' }}" data-cotizacion="{{ c.cotizacion_texto|default:''|escape }}" data-fechacot="{{ c.fecha_cot_texto|default:''|escape }}" data-nombreproyecto="{{ c.nombreproyecto|default:''|escape }}" data-moneda="{{ c.moneda_texto|default:''|escape }}" data-valor="{{ c.valor_texto|default:''|escape }}" data-mandante="{{ c.mandante_texto|default:''|escape }}" data-mandante-notas="{{ c.mandante_comentario_texto|default:''|escape }}" data-contacto-mandante="{{ c.contacto_mandante_texto|default:''|escape }}" data-email-mandante="{{ c.email_mandante_texto|default:''|escape }}" data-telefono-mandante="{{ c.telefono_mandante_texto|default:''|escape }}" data-cliente="{{ c.cliente_texto|default:''|escape }}" data-rut="{{ c.rut_texto|default:''|escape }}" data-comentario-cliente="{{ c.comentario_cliente_texto|default:''|escape }}" data-contacto-fact="{{ c.cliente_factura_texto|default:''|escape }}" data-contacto-fact-nombre="{{ c.cliente_factura_texto|default:''|escape }}" data-cargo-fact="{{ c.cargo_factura_texto|default:''|escape }}" data-email-fact="{{ c.email_factura_texto|default:''|escape }}" data-telefono-fact="{{ c.telefono_factura_texto|default:''|escape }}" data-idcliente-fact="{{ c.idcliente_id|default:'' }}" data-idcontacto-fact="{{ c.idcontactofacturacion_id|default:'' }}" data-fpago="{{ c.fpago_texto|default:''|escape }}" data-numconf="{{ c.numconf_texto|default:''|escape }}" data-medioconf="{{ c.medioconf_texto|default:''|escape }}" data-fechaconf="{{ c.fechaconf_texto|default:''|escape }}" data-estadoproyecto-id="{{ c.estadoproyecto_id|default:'' }}" data-estadoproyecto-texto="{{ c.estado_texto|default:''|escape }}" data-ultimoseg="{{ c.ultimoseg_texto|default:''|escape }}" data-fechaprimerenvio="{{ c.fechaprimereenvio|date:'d/m/Y'|default:'' }}" data-ingreso-seremi="{{ c.fechaingresoseremi|date:'d/m/Y'|default:'' }}" data-region="{{ c.region_texto|default:''|escape }}" data-conhes="{{ c.conhes_texto|default:''|escape }}" data-coneepp="{{ c.coneepp_texto|default:''|escape }}" data-conotro="{{ c.conotro_texto|default:''|escape }}" data-valorraw="{{ c.valor_raw }}" data-xfacturar="{{ c.x_facturar_texto|default:''|escape }}" data-facturacion-completa="{{ c.facturacion_lista|yesno:'1,0' }}"{% if puede_facturar and not c.con_datos_facturacion %} data-marca-fact="{{ c.marca_facturacion }}"{% endif %}>
                             <i class="fa fa-address-card-o"></i>
                         </button>
                     </td>
@@ -353,6 +355,24 @@
         </div>
     </div>
 </div>
+
+{% if puede_facturar %}
+<div class="modal" id="modalMarcaFacturacion" tabindex="-1" aria-labelledby="marcaFactTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="marcaFactTitulo"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body"><p class="mb-0" id="marcaFactTexto"></p></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-marca-fact" id="btnConfirmarMarcaFact"></button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <div class="modal fade" id="modalComentariosProyecto" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -865,24 +885,76 @@ $(document).ready(function() {
     // ---------------- Marca "seguimiento de datos de facturación" (la leen los robots externos por la API) ----------------
     // La fila solo trae data-marca-fact si el proyecto no tiene datos de facturación: sin ese dato no hay botón.
     const URL_MARCA_FACT = "{% url 'proyecto_marca_facturacion' 0 %}";
+    const TEXTO_MARCA_FACT = {
+        nunca: 'Activar seguimiento de datos de facturación',
+        activa: '✓ Seguimiento de datos de facturación activado',
+        previa: 'Reactivar seguimiento de datos de facturación',
+    };
+    const CONFIRMA_MARCA_FACT = {
+        nunca: { titulo: '¿Activar seguimiento?', boton: 'Activar seguimiento',
+                 texto: dia => `Se habilitará el seguimiento de datos de facturación para este proyecto. El primer correo se enviará ${dia} a las 18:00 horas.` },
+        activa: { titulo: '¿Desactivar seguimiento?', boton: 'Desactivar seguimiento',
+                  texto: () => 'Se deshabilitará el seguimiento de datos de facturación para este proyecto. No se enviarán nuevos correos de seguimiento hasta que vuelvas a activarlo.' },
+        previa: { titulo: '¿Reactivar seguimiento?', boton: 'Reactivar seguimiento',
+                  texto: () => 'Este proyecto ya ha tenido seguimiento de datos de facturación anteriormente. Si ya se envió un correo de seguimiento, el próximo se enviará una vez transcurridos cinco días hábiles desde el último correo enviado. Si el plazo ya se cumplió o no hubo un correo anterior, el robot determinará el próximo envío.' },
+    };
     function mostrarMarcaFacturacion($fila) {
-        const marca = $fila.attr('data-marca-fact');
-        const activa = marca === '1';
-        $('#btnMarcaFacturacion').data('fila', $fila).prop('hidden', marca === undefined).prop('disabled', false)
-            .toggleClass('activa', activa).attr('aria-pressed', String(activa))
-            .attr('title', activa ? 'Clic para desactivar' : '')
-            .text(activa ? '✓ Seguimiento de datos de facturación activado' : 'Activar seguimiento de datos de facturación');
+        const estado = $fila.attr('data-marca-fact');
+        $('#btnMarcaFacturacion').data('fila', $fila).prop('hidden', estado === undefined).prop('disabled', false)
+            .toggleClass('activa', estado === 'activa').attr('aria-pressed', String(estado === 'activa'))
+            .attr('title', estado === 'activa' ? 'Clic para desactivar' : '')
+            .text(TEXTO_MARCA_FACT[estado || 'nunca']);
     }
+    // Si mientras tanto se abrió otro proyecto, el botón ya muestra el de ese
+    function refrescarMarcaFacturacion($fila) {
+        if ($('#btnMarcaFacturacion').data('fila') === $fila) mostrarMarcaFacturacion($fila);
+    }
+    const modalMarcaFact = document.getElementById('modalMarcaFacturacion');
+    let marcaPendiente = null;    // { $fila, activar } de la confirmación abierta
+    let guardandoMarca = false;
+    // El estado y la hora de Chile los da el servidor: la página puede llevar horas abierta
     $('#btnMarcaFacturacion').on('click', async function () {
         const $fila = $(this).data('fila'); if (!$fila) return;
-        const fd = new FormData(); fd.append('activar', $fila.attr('data-marca-fact') === '1' ? '0' : '1');
         $(this).prop('disabled', true);
         try {
-            const j = await postDatos(URL_MARCA_FACT.replace('/0/', '/' + $fila.data('idproyecto') + '/'), fd);
-            $fila.attr('data-marca-fact', j.activa ? '1' : '0');
+            const resp = await fetch(URL_MARCA_FACT.replace('/0/', '/' + $fila.data('idproyecto') + '/'), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
+            const j = await resp.json().catch(() => ({ ok: false }));
+            if (resp.status === 409) $fila.removeAttr('data-marca-fact');
+            if (!resp.ok || !j.ok) throw new Error(j.message || 'No se pudo consultar el estado del seguimiento.');
+            $fila.attr('data-marca-fact', j.estado);
+            const visorAbierto = document.getElementById('modalVisor').classList.contains('show');
+            if (visorAbierto && $('#btnMarcaFacturacion').data('fila') === $fila) {
+                const c = CONFIRMA_MARCA_FACT[j.estado];
+                marcaPendiente = { $fila, activar: j.estado === 'activa' ? '0' : '1' };
+                $('#marcaFactTitulo').text(c.titulo);
+                $('#marcaFactTexto').text(c.texto(j.dia_primer_correo));
+                $('#btnConfirmarMarcaFact').text(c.boton);
+                bootstrap.Modal.getOrCreateInstance(modalMarcaFact).show();
+            }
         } catch (err) { mostrarMensaje(err.message, 'error'); }
-        // Si mientras tanto se abrió otro proyecto, el botón ya muestra el de ese
-        if ($(this).data('fila') === $fila) mostrarMarcaFacturacion($fila);
+        refrescarMarcaFacturacion($fila);
+    });
+    $('#btnConfirmarMarcaFact').on('click', async function () {
+        if (!marcaPendiente || guardandoMarca) return;
+        const { $fila, activar } = marcaPendiente;
+        guardandoMarca = true;
+        $('#modalMarcaFacturacion button').prop('disabled', true);
+        try {
+            const fd = new FormData(); fd.append('activar', activar);
+            const j = await postDatos(URL_MARCA_FACT.replace('/0/', '/' + $fila.data('idproyecto') + '/'), fd);
+            $fila.attr('data-marca-fact', j.estado);
+        } catch (err) { mostrarMensaje(err.message, 'error'); }
+        guardandoMarca = false;
+        $('#modalMarcaFacturacion button').prop('disabled', false);
+        bootstrap.Modal.getOrCreateInstance(modalMarcaFact).hide();
+        refrescarMarcaFacturacion($fila);
+    });
+    // Cerrar sin confirmar (Cancelar, X, Escape o clic afuera) no guarda nada; mientras se guarda no se puede cerrar
+    modalMarcaFact?.addEventListener('hide.bs.modal', e => { if (guardandoMarca) e.preventDefault(); });
+    modalMarcaFact?.addEventListener('show.bs.modal', () => setTimeout(() => $('.modal-backdrop').last().addClass('fondo-marca-fact')));
+    modalMarcaFact?.addEventListener('hidden.bs.modal', () => {
+        marcaPendiente = null;
+        if (document.getElementById('modalVisor').classList.contains('show')) document.body.classList.add('modal-open');
     });
 
     $('#visor_es_recordatorio').on('change', function () { $('#visor_fecha_recordatorio').toggleClass('d-none', !this.checked); });

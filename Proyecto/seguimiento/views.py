@@ -9,7 +9,7 @@ from django.urls import reverse
 from .models import *
 from django.conf import settings
 from django.views.generic import TemplateView, ListView, DetailView
-from django.views.decorators.http import require_POST, require_GET
+from django.views.decorators.http import require_POST, require_GET, require_http_methods
 from django.http import HttpResponseNotAllowed, HttpResponse
 from collections import defaultdict
 from datetime import date
@@ -863,6 +863,7 @@ class VistaSeguimiento(LoginRequiredMixin,TemplateView):
         ultimas_fechas_seg = srv_proyectos.ultimas_fechas_seguimiento([pro.idproyecto for pro in proyectos])
         saldos_por_facturar = srv_proyectos.saldos_por_facturar(pro.idproyecto for pro in proyectos)
         marcados_facturacion = srv_proyectos.marcados_facturacion()
+        marcados_alguna_vez = srv_proyectos.marcados_alguna_vez()
 
         for pro in proyectos:
             cot = pro.idcotizacion
@@ -913,7 +914,8 @@ class VistaSeguimiento(LoginRequiredMixin,TemplateView):
             pro.conotro_texto = pro.conotro or ''
             pro.facturacion_lista = _facturacion_completa_proyecto(pro)
             pro.con_datos_facturacion = srv_proyectos.tiene_datos_facturacion(pro)
-            pro.marca_facturacion = int(pro.idproyecto) in marcados_facturacion
+            pro.marca_facturacion = srv_proyectos.estado_marca_facturacion(
+                pro.idproyecto, marcados_facturacion, marcados_alguna_vez)
 
         contexto["proyecto"] = proyectos
         contexto["estados_proyecto"] = estados_proyecto
@@ -1041,20 +1043,31 @@ def proyecto_comentario_eliminar(request, idproyecto, idreg):
 
 
 @login_required
-@require_POST
+@require_http_methods(['GET', 'POST'])
 def proyecto_marca_facturacion(request, idproyecto):
-    """Activa (activar=1) o desactiva (activar=0) la marca de seguimiento de datos de facturación del proyecto."""
+    """Marca de seguimiento de datos de facturación del proyecto. GET: estado vigente y día del primer correo, para la
+    confirmación (no cambia nada). POST: activa (activar=1) o desactiva (activar=0)."""
     if not puede_facturar(request.user):
         return JsonResponse({'ok': False, 'message': 'No tiene permiso para cambiar esta marca.'}, status=403)
+    proyecto = get_object_or_404(srv_proyectos.todos(), pk=idproyecto)
+
+    def estado():
+        return srv_proyectos.estado_marca_facturacion(
+            idproyecto, srv_proyectos.marcados_facturacion(), srv_proyectos.marcados_alguna_vez())
+
+    if request.method == 'GET':
+        if srv_proyectos.tiene_datos_facturacion(proyecto):
+            return JsonResponse({'ok': False, 'message': 'El proyecto ya tiene datos de facturación.'}, status=409)
+        return JsonResponse({'ok': True, 'estado': estado(), 'dia_primer_correo': srv_proyectos.dia_primer_correo()})
+
     activar = request.POST.get('activar')
     if activar not in ('0', '1'):
         return JsonResponse({'ok': False, 'message': 'Solicitud inválida.'}, status=400)
-    get_object_or_404(srv_proyectos.todos(), pk=idproyecto)
     try:
         srv_proyectos.marcar_facturacion(idproyecto, activar == '1', request.user.username)
     except srv_proyectos.ErrorValidacion as e:
         return JsonResponse({'ok': False, 'message': str(e)}, status=409)
-    return JsonResponse({'ok': True, 'activa': activar == '1'})
+    return JsonResponse({'ok': True, 'estado': estado()})
 
 
 @login_required

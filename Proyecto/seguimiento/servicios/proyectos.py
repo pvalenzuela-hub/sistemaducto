@@ -25,7 +25,8 @@ from django.db.models import Exists, Max, OuterRef, Q
 from django.utils import timezone
 
 from ..models import (
-    Cliente, Clientecontacto, Factura, Proyecto, ProyectoMarcaFacturacion, ProyectoSeg, Tregion, estadoproyecto,
+    Cliente, Clientecontacto, Factura, Proyecto, ProyectoMarcaFacturacion, ProyectoMarcaFacturacionHist, ProyectoSeg,
+    Tregion, estadoproyecto,
 )
 from . import bitacora
 
@@ -242,6 +243,25 @@ def marcados_facturacion():
     return {int(pid) for pid in ProyectoMarcaFacturacion.objects.values_list('idproyecto', flat=True)}
 
 
+def marcados_alguna_vez():
+    """{idproyecto (int)} de los proyectos que tienen o tuvieron la marca."""
+    return {int(pid) for pid in ProyectoMarcaFacturacionHist.objects.values_list('idproyecto', flat=True)}
+
+
+def estado_marca_facturacion(idproyecto, marcados, historicos):
+    """Estado del botón del visor: 'activa', 'previa' (estuvo marcado y ya no) o 'nunca'."""
+    pid = int(idproyecto)
+    return 'activa' if pid in marcados else 'previa' if pid in historicos else 'nunca'
+
+
+HORA_CORREO_SEGUIMIENTO = 18  # solo para el texto de la confirmación: la web no programa ni envía correos
+
+
+def dia_primer_correo():
+    """'hoy' antes de las 18:00 de Chile; 'mañana' desde las 18:00."""
+    return 'hoy' if ahora().hour < HORA_CORREO_SEGUIMIENTO else 'mañana'
+
+
 def marcar_facturacion(idproyecto, activar, usuario):
     """Activa o desactiva la marca. ErrorValidacion si se activa en un proyecto que ya tiene datos de facturación."""
     with transaction.atomic():
@@ -251,8 +271,9 @@ def marcar_facturacion(idproyecto, activar, usuario):
             return
         if tiene_datos_facturacion(proyecto):
             raise ErrorValidacion('El proyecto ya tiene datos de facturación.')
-        ProyectoMarcaFacturacion.objects.get_or_create(
-            pk=proyecto.pk, defaults={'usuario': usuario or '', 'fecha': ahora()})
+        datos = {'usuario': usuario or '', 'fecha': ahora()}
+        ProyectoMarcaFacturacion.objects.get_or_create(pk=proyecto.pk, defaults=datos)
+        ProyectoMarcaFacturacionHist.objects.get_or_create(pk=proyecto.pk, defaults=datos)
 
 
 def consulta_web(tipo):
