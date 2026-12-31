@@ -31,6 +31,8 @@
     #btnMarcaFacturacion { font-size: .8rem; padding: .35rem .7rem; }
     #modalMarcaFacturacion { z-index: 1065; }
     .modal-backdrop.fondo-marca-fact { z-index: 1060; }
+    #marcaFactTexto p { margin: 0 0 1rem; }
+    #marcaFactTexto p:last-child { margin-bottom: 0; }
     .btn-marca-fact:hover { filter: brightness(.94); }
     .btn-marca-fact.activa, .btn-marca-fact.activa:hover, .btn-marca-fact.activa:focus, .btn-marca-fact.activa:active { background-color: #ffffff !important; color: #b8323b !important; }
     .estado-chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid #c9ced6; border-radius: 6px;
@@ -364,7 +366,7 @@
                 <h5 class="modal-title" id="marcaFactTitulo"></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body"><p class="mb-0" id="marcaFactTexto"></p></div>
+            <div class="modal-body" id="marcaFactTexto"></div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-marca-fact" id="btnConfirmarMarcaFact"></button>
@@ -892,11 +894,11 @@ $(document).ready(function() {
     };
     const CONFIRMA_MARCA_FACT = {
         nunca: { titulo: '¿Activar seguimiento?', boton: 'Activar seguimiento',
-                 texto: dia => `Se habilitará el seguimiento de datos de facturación para este proyecto. El primer correo se enviará ${dia} a las 18:00 horas.` },
+                 texto: dia => ['Se habilitará el seguimiento de datos de facturación para este proyecto.', `El primer correo se enviará ${dia} a las 18:00 horas.`] },
         activa: { titulo: '¿Desactivar seguimiento?', boton: 'Desactivar seguimiento',
-                  texto: () => 'Se deshabilitará el seguimiento de datos de facturación para este proyecto. No se enviarán nuevos correos de seguimiento hasta que vuelvas a activarlo.' },
+                  texto: () => ['Se deshabilitará el seguimiento de datos de facturación para este proyecto.', 'No se enviarán nuevos correos de seguimiento hasta que vuelvas a activarlo.'] },
         previa: { titulo: '¿Reactivar seguimiento?', boton: 'Reactivar seguimiento',
-                  texto: () => 'Este proyecto ya ha tenido seguimiento de datos de facturación anteriormente. Si ya se envió un correo de seguimiento, el próximo se enviará una vez transcurridos cinco días hábiles desde el último correo enviado. Si el plazo ya se cumplió o no hubo un correo anterior, el robot determinará el próximo envío.' },
+                  texto: () => ['Este proyecto ya ha tenido seguimiento de datos de facturación anteriormente.', 'Si ya se envió un correo de seguimiento, el próximo se enviará una vez transcurridos cinco días hábiles desde el último correo enviado. Si el plazo ya se cumplió o no hubo un correo anterior, el robot determinará el próximo envío.'] },
     };
     function mostrarMarcaFacturacion($fila) {
         const estado = $fila.attr('data-marca-fact');
@@ -927,7 +929,7 @@ $(document).ready(function() {
                 const c = CONFIRMA_MARCA_FACT[j.estado];
                 marcaPendiente = { $fila, activar: j.estado === 'activa' ? '0' : '1' };
                 $('#marcaFactTitulo').text(c.titulo);
-                $('#marcaFactTexto').text(c.texto(j.dia_primer_correo));
+                $('#marcaFactTexto').empty().append(c.texto(j.dia_primer_correo).map(parrafo => $('<p>').text(parrafo)));
                 $('#btnConfirmarMarcaFact').text(c.boton);
                 bootstrap.Modal.getOrCreateInstance(modalMarcaFact).show();
             }
