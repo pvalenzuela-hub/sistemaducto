@@ -1,0 +1,15 @@
+# Servicio de usuario (systemd --user) en ubuntu-dev. Instalar:
+#   cp herramientas/robotducto-slack.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now robotducto-slack
+# Registro: journalctl --user -u robotducto-slack -f
+[Unit]
+Description=Puente Slack #robotducto: entrega instrucciones de Pablo Valenzuela a la sesión de jobs de Claude Code
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -B /datos/proyectos/sistemaducto/herramientas/slack_robotducto.py
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=default.target
